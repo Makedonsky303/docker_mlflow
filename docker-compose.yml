@@ -1,0 +1,45 @@
+services:
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlruns
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:////mlruns/mlflow.db
+      --default-artifact-root /mlruns
+      --host 0.0.0.0
+      --allowed-hosts mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000
+
+  trainer:
+    build: ./backend
+    depends_on:
+      - mlflow
+    command: python train.py
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+    volumes:
+      - mlflow_data:/mlruns        
+
+  fastapi:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mlflow
+      - trainer
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+    volumes:
+      - mlflow_data:/mlruns        
+  streamlit:
+    build: ./frontend
+    ports:
+      - "8501:8501"
+    depends_on:
+      - fastapi
+
+volumes:
+  mlflow_data:
